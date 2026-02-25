@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+
 import { Container, Input, Button } from "../ui/ui";
 import { login } from "../api/auth";
-import { useAuth } from "../context/auth";
+
+import { useAppDispatch } from "../store/hooks";
+import { setToken, refreshMeThunk } from "../store/user/userSlice";
 
 export function LoginPage() {
   const nav = useNavigate();
-  const { setToken } = useAuth();
+  const dispatch = useAppDispatch();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,42 +21,43 @@ export function LoginPage() {
 
     try {
       const res = await login(email, password);
-      setToken(res.access_token);
+      dispatch(setToken(res.access_token));
+      await dispatch(refreshMeThunk()).unwrap();
       nav("/profile");
     } catch (e: any) {
       const detail = e?.response?.data?.detail;
       let msg = "Не удалось войти";
-
       if (typeof detail === "string") msg = detail;
       else if (Array.isArray(detail) && detail.length > 0) msg = detail[0]?.msg ?? msg;
-
       setErr(msg);
     }
   }
 
   return (
     <Container>
-      <div className="py-12">
-        <div className="mx-auto max-w-md rounded-xl border border-zinc-100 bg-white p-6 shadow-card">
-          <div className="text-2xl font-extrabold">Вход</div>
-          <div className="mt-1 text-sm text-zinc-600">Введите email и пароль</div>
+      <div className="mx-auto mt-10 max-w-xl rounded-3xl border bg-white p-6 shadow-sm">
+        <h1 className="text-2xl font-extrabold">Вход</h1>
+        <p className="mt-2 text-zinc-600">Введите email и пароль</p>
 
-          <form onSubmit={onSubmit} className="mt-6 grid gap-4">
-            <div>
-              <div className="mb-2 text-sm font-semibold text-zinc-700">Email</div>
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <form className="mt-6 space-y-4" onSubmit={(e) => void onSubmit(e)}>
+          <div>
+            <div className="text-sm font-semibold">Email</div>
+            <Input value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+
+          <div>
+            <div className="text-sm font-semibold">Пароль</div>
+            <Input value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+
+          {err ? (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {err}
             </div>
+          ) : null}
 
-            <div>
-              <div className="mb-2 text-sm font-semibold text-zinc-700">Пароль</div>
-              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            </div>
-
-            {err ? <div className="text-sm font-semibold text-red-600">{err}</div> : null}
-
-            <Button type="submit">Войти</Button>
-          </form>
-        </div>
+          <Button type="submit">Войти</Button>
+        </form>
       </div>
     </Container>
   );

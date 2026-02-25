@@ -1,19 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { Container, Button } from "../ui/ui";
-import { useAuth } from "../context/auth";
+
 import { getFavorites, removeFavorite } from "../api/me";
 import { updateMe } from "../api/auth";
 import type { ItemCard } from "../api/types";
 
+import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { selectMe } from "../store/user/selectors";
+import { refreshMeThunk } from "../store/user/userSlice";
+
 const days = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"] as const;
 
 export function ProfilePage() {
-  const { me, refreshMe } = useAuth();
+  const dispatch = useAppDispatch();
+  const me = useAppSelector(selectMe);
 
   const [favorites, setFavorites] = useState<ItemCard[]>([]);
   const [loadingFav, setLoadingFav] = useState(true);
 
-  const [menuPlan, setMenuPlan] = useState<Record<string, string>>({
+  const [menuPlan, setMenuPlan] = useState<Record<(typeof days)[number], string>>({
     Пн: "—",
     Вт: "—",
     Ср: "—",
@@ -68,7 +73,7 @@ export function ProfilePage() {
     days.forEach((d, idx) => {
       next[d] = names[idx] ?? "—";
     });
-    setMenuPlan(next);
+    setMenuPlan(next as any);
   }
 
   async function onSaveProfile() {
@@ -83,7 +88,7 @@ export function ProfilePage() {
         avatar_url: editAvatar.trim() || null,
       });
 
-      await refreshMe();
+      await dispatch(refreshMeThunk()).unwrap();
       setEditOpen(false);
     } catch (e: any) {
       const detail = e?.response?.data?.detail;
@@ -99,197 +104,126 @@ export function ProfilePage() {
     }
   }
 
-  const joined = me?.created_at
-    ? new Date(me.created_at).toLocaleDateString()
-    : "—";
+  const joined = me?.created_at ? new Date(me.created_at).toLocaleDateString() : "—";
 
   return (
     <Container>
-      <div className="py-10">
-        <div className="text-center text-3xl font-extrabold">
-          Личный кабинет
-        </div>
+      <h1 className="text-3xl font-black">Личный кабинет</h1>
 
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
-          {/* карточка пользователя */}
-          <div className="rounded-xl border border-zinc-100 bg-white p-6 shadow-card">
-            <div className="flex items-center gap-4">
-              {me?.avatar_url ? (
-                <img
-                  src={me.avatar_url}
-                  alt="avatar"
-                  className="h-14 w-14 rounded-full object-cover"
-                />
-              ) : (
-                <div className="h-14 w-14 rounded-full bg-zinc-200" />
-              )}
+      {/* карточка пользователя */}
+      <div className="mt-6 rounded-3xl border bg-white p-6 shadow-sm">
+        <div className="flex items-center gap-4">
+          {me?.avatar_url ? (
+            <img
+              src={me.avatar_url}
+              alt="avatar"
+              className="h-16 w-16 rounded-2xl object-cover"
+            />
+          ) : (
+            <div className="h-16 w-16 rounded-2xl bg-zinc-200" />
+          )}
 
-              <div>
-                <div className="font-bold">
-                  {me?.name ?? "Пользователь"}
-                </div>
-                <div className="text-sm text-zinc-600">
-                  {me?.email}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 text-sm text-zinc-600">
-              Присоединилась: {joined}
-            </div>
-
-            <div className="mt-4">
-              <Button
-                type="button"
-                onClick={() => setEditOpen(true)}
-              >
-                Редактировать профиль
-              </Button>
-            </div>
+          <div>
+            <div className="text-xl font-extrabold">{me?.name ?? "Пользователь"}</div>
+            <div className="text-sm text-zinc-600">{me?.email}</div>
+            <div className="mt-1 text-sm text-zinc-600">Присоединилась: {joined}</div>
           </div>
 
-          {/* сохранённые рецепты */}
-          <div className="md:col-span-2 rounded-xl border border-zinc-100 bg-white p-6 shadow-card">
-            <div className="flex items-center justify-between">
-              <div className="text-lg font-extrabold">
-                Сохранённые рецепты
-              </div>
-              <Button type="button" onClick={quickAddMenu}>
-                Посмотреть все
-              </Button>
-            </div>
-
-            {loadingFav ? (
-              <div className="mt-4 text-sm text-zinc-600">
-                Загрузка...
-              </div>
-            ) : favorites.length === 0 ? (
-              <div className="mt-4 text-sm text-zinc-600">
-                Пока нет избранного.
-              </div>
-            ) : (
-              <div className="mt-4 grid gap-3 md:grid-cols-2">
-                {favorites.slice(0, 4).map((it) => (
-                  <div
-                    key={it.id}
-                    className="rounded-lg bg-zinc-50 p-4"
-                  >
-                    <div className="font-bold">{it.title}</div>
-                    <div className="mt-1 text-sm text-zinc-600">
-                      Время: {it.cooking_time_min ?? "—"} мин
-                    </div>
-                    <button
-                      className="mt-3 text-sm font-semibold text-red-600"
-                      onClick={() => onRemoveFav(it.id)}
-                    >
-                      Удалить из избранного
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* планировщик */}
-        <div className="mt-6 rounded-xl border border-zinc-100 bg-white p-6 shadow-card">
-          <div className="text-lg font-extrabold">
-            Планировщик меню
-          </div>
-
-          <div className="mt-4 grid gap-2 md:grid-cols-7">
-            {days.map((d) => (
-              <div
-                key={d}
-                className="rounded-lg bg-zinc-50 p-3"
-              >
-                <div className="text-sm font-bold">{d}</div>
-                <div className="mt-1 text-xs text-zinc-600">
-                  {menuPlan[d]}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-4">
-            <Button type="button" onClick={quickAddMenu}>
-              Создать меню
-            </Button>
-          </div>
-        </div>
-
-        {/* статистика */}
-        <div className="mt-6 rounded-xl border border-zinc-100 bg-white p-6 shadow-card">
-          <div className="text-lg font-extrabold">
-            Ваша статистика
-          </div>
-          <div className="mt-3 text-sm text-zinc-700">
-            <div>Сохранено рецептов: {stats.favorites}</div>
-            <div>Приготовлено блюд: {stats.cooked}</div>
+          <div className="ml-auto">
+            <Button onClick={() => setEditOpen(true)}>Редактировать профиль</Button>
           </div>
         </div>
       </div>
 
-      {/* модалка */}
+      {/* сохранённые рецепты */}
+      <div className="mt-10">
+        <h2 className="text-2xl font-extrabold">Сохранённые рецепты</h2>
+
+        {loadingFav ? (
+          <div className="py-6 text-zinc-600">Загрузка...</div>
+        ) : favorites.length === 0 ? (
+          <div className="py-6 text-zinc-600">Пока нет избранного.</div>
+        ) : (
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {favorites.slice(0, 4).map((it) => (
+              <div key={it.id} className="rounded-2xl border bg-white p-4">
+                <div className="font-bold">{it.title}</div>
+                <div className="mt-1 text-sm text-zinc-600">
+                  Время: {it.cooking_time_min ?? "—"} мин
+                </div>
+                <button
+                  className="mt-3 rounded-xl border px-3 py-2 text-sm font-semibold"
+                  onClick={() => void onRemoveFav(it.id)}
+                >
+                  Удалить из избранного
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* планировщик */}
+      <div className="mt-10 rounded-3xl border bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl font-extrabold">Планировщик меню</h2>
+          <Button onClick={quickAddMenu}>Создать меню</Button>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
+          {days.map((d) => (
+            <div key={d} className="rounded-2xl border p-3">
+              <div className="text-sm font-bold">{d}</div>
+              <div className="mt-2 text-sm text-zinc-700">{menuPlan[d]}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* статистика */}
+      <div className="mt-10 rounded-3xl border bg-white p-6 shadow-sm">
+        <h2 className="text-2xl font-extrabold">Ваша статистика</h2>
+        <div className="mt-3 text-zinc-700">Сохранено рецептов: {stats.favorites}</div>
+        <div className="mt-1 text-zinc-700">Приготовлено блюд: {stats.cooked}</div>
+      </div>
+
+      {/* модалка редактирования */}
       {isEditOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-card">
-            <div className="text-xl font-extrabold">
-              Редактировать профиль
+          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-lg">
+            <h3 className="text-xl font-extrabold">Редактировать профиль</h3>
+
+            <div className="mt-4">
+              <div className="text-sm font-semibold">Имя</div>
+              <input
+                className="mt-1 w-full rounded-xl border px-3 py-2"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+              />
             </div>
 
-            <div className="mt-4 grid gap-4">
-              <div>
-                <div className="mb-2 text-sm font-semibold">
-                  Имя
-                </div>
-                <input
-                  className="w-full rounded-lg border border-zinc-200 px-3 py-2"
-                  value={editName}
-                  onChange={(e) =>
-                    setEditName(e.target.value)
-                  }
-                />
+            <div className="mt-4">
+              <div className="text-sm font-semibold">Аватар (URL)</div>
+              <input
+                className="mt-1 w-full rounded-xl border px-3 py-2"
+                value={editAvatar}
+                onChange={(e) => setEditAvatar(e.target.value)}
+              />
+            </div>
+
+            {profileErr && (
+              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                {profileErr}
               </div>
+            )}
 
-              <div>
-                <div className="mb-2 text-sm font-semibold">
-                  Аватар (URL)
-                </div>
-                <input
-                  className="w-full rounded-lg border border-zinc-200 px-3 py-2"
-                  value={editAvatar}
-                  onChange={(e) =>
-                    setEditAvatar(e.target.value)
-                  }
-                />
-              </div>
-
-              {profileErr && (
-                <div className="text-sm font-semibold text-red-600">
-                  {profileErr}
-                </div>
-              )}
-
-              <div className="flex gap-2">
-                <button
-                  className="flex-1 rounded-lg bg-zinc-100 px-4 py-2 font-semibold"
-                  onClick={() => setEditOpen(false)}
-                  disabled={savingProfile}
-                >
-                  Отмена
-                </button>
-
-                <button
-                  className="flex-1 rounded-lg bg-zinc-900 px-4 py-2 font-semibold text-white"
-                  onClick={onSaveProfile}
-                  disabled={savingProfile}
-                >
-                  {savingProfile
-                    ? "Сохранение..."
-                    : "Сохранить"}
-                </button>
-              </div>
+            <div className="mt-6 flex justify-end gap-3">
+              <Button onClick={() => setEditOpen(false)} disabled={savingProfile}>
+                Отмена
+              </Button>
+              <Button onClick={() => void onSaveProfile()} disabled={savingProfile}>
+                {savingProfile ? "Сохранение..." : "Сохранить"}
+              </Button>
             </div>
           </div>
         </div>

@@ -1,6 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
-
 import type { Me } from "../../api/types";
 import { getMe } from "../../api/auth";
 
@@ -16,12 +15,9 @@ const initialState: UserState = {
   isLoading: true,
 };
 
-export const refreshMeThunk = createAsyncThunk<Me, void>(
-  "user/refreshMe",
-  async () => {
-    return await getMe();
-  }
-);
+export const refreshMeThunk = createAsyncThunk("user/refreshMe", async () => {
+  return await getMe();
+});
 
 const userSlice = createSlice({
   name: "user",
@@ -29,6 +25,7 @@ const userSlice = createSlice({
   reducers: {
     setToken(state, action: PayloadAction<string | null>) {
       state.token = action.payload;
+
       if (action.payload) localStorage.setItem("token", action.payload);
       else localStorage.removeItem("token");
     },

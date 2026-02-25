@@ -1,12 +1,10 @@
 import { useAppSelector } from "../store/hooks";
+import { selectLoadingCount } from "../store/app/selectors";
 
 export function GlobalLoader() {
-  const loadingCount = useAppSelector((s) => s.app.loadingCount);
+  const loadingCount = useAppSelector(selectLoadingCount);
+
   if (loadingCount <= 0) return null;
 
-  return (
-    <div className="fixed left-0 top-0 z-50 w-full">
-      <div className="h-1 w-full animate-pulse bg-amber-500" />
-    </div>
-  );
+  return <div className="fixed inset-x-0 top-0 z-50 h-1 animate-pulse bg-zinc-900" />;
 }

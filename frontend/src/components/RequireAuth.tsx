@@ -1,19 +1,13 @@
-import { Navigate, useLocation } from "react-router-dom";
-import { useAuth } from "../context/auth";
+import type { ReactNode } from "react";
+import { Navigate } from "react-router-dom";
+import { useAppSelector } from "../store/hooks";
 
-export function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { me, isLoading } = useAuth() as any; // если isLoading нет — см. вариант B
-  const loc = useLocation();
+export function RequireAuth({ children }: { children: ReactNode }) {
+  const me = useAppSelector((s) => s.user.me);
+  const isLoading = useAppSelector((s) => s.user.isLoading);
 
-  // если у тебя есть isLoading — показываем загрузку
-  if (isLoading) {
-    return <div className="py-16 text-center text-zinc-600">Загружаю профиль…</div>;
-  }
-
-  // если пользователя нет — на страницу авторизации
-  if (!me) {
-    return <Navigate to="/auth" replace state={{ from: loc.pathname }} />;
-  }
+  if (isLoading) return <div style={{ padding: 24, fontWeight: 600 }}>Загрузка...</div>;
+  if (!me) return <Navigate to="/auth" replace />;
 
   return <>{children}</>;
 }
